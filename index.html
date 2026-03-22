@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Nexus Architect | Sovereign Math & Market</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;800&family=JetBrains+Mono&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --bg: #020205; --glass: rgba(15, 15, 35, 0.95); }
+        
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'Inter', sans-serif; position: fixed; }
+        canvas { position: fixed; inset: 0; z-index: 1; }
+
+        /* BROADCAST */
+        #broadcast-banner { position: fixed; top: -100px; left: 0; width: 100%; height: 60px; background: linear-gradient(90deg, var(--neon), var(--pink)); z-index: 9999; display: flex; align-items: center; justify-content: center; font-family: 'Orbitron'; font-weight: 900; transition: 0.5s; border-bottom: 2px solid white; }
+        #broadcast-banner.active { top: 0; }
+        
+        /* HUD & NAVIGATION */
+        #hud { position: fixed; top: 15px; left: 15px; right: 15px; z-index: 2000; display: none; justify-content: space-between; pointer-events: none; align-items: center; }
+        .nav-bar { display: flex; gap: 4px; pointer-events: auto; }
+        .nav-btn { background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1); padding: 8px 8px; border-radius: 8px; cursor: pointer; font-family: 'Orbitron'; font-size: 0.45rem; backdrop-filter: blur(10px); }
+        .nav-btn.active { background: var(--neon); color: black; font-weight: 900; }
+
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; padding: 90px 20px 60px 20px; overflow-y: auto; background: rgba(0,0,0,0.85); backdrop-filter: blur(20px); }
+        .panel { background: var(--glass); border-radius: 20px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); width: 100%; margin-bottom: 15px; }
+        
+        /* GRID SYSTEMS */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .shop-card, .vault-card { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 15px; text-align: center; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; }
+        
+        .input-field { width: 100%; padding: 10px; margin: 5px 0; background: #000; border: 1px solid #333; color: white; border-radius: 8px; font-family: 'Orbitron'; text-align: center; font-size: 0.7rem; }
+        .action-btn { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 900; cursor: pointer; background: var(--pink); color: white; font-family: 'Orbitron'; text-transform: uppercase; font-size: 0.6rem; }
+        
+        #math-display { text-align: center; margin: auto; max-width: 500px; pointer-events: auto; }
+        .grade-badge { background: var(--neon); color: black; padding: 4px 10px; border-radius: 20px; font-family: 'Orbitron'; font-size: 0.55rem; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+    <div id="broadcast-banner"><span id="broadcast-text">KING: MARKET OPEN</span></div>
+
+    <div id="screen-setup" class="screen" style="display:flex;">
+        <div class="panel" style="max-width: 320px; margin: auto; text-align: center;">
+            <h2 style="font-family:'Orbitron'; color:var(--neon); font-size: 1.2rem;">NAME SYNC</h2>
+            <input type="text" id="user-name" class="input-field" placeholder="STUDENT NAME">
+            <button class="action-btn" onclick="Setup.complete()">INITIALIZE</button>
+        </div>
+    </div>
+
+    <canvas id="world"></canvas>
+
+    <div id="hud">
+        <div>
+            <div class="grade-badge">GRADE: <span id="cur-grade">5</span></div>
+            <div style="font-family:'Orbitron'; color:var(--gold); margin-top:5px; font-size: 0.8rem;">💎 <span id="gems">0</span></div>
+        </div>
+        <div class="nav-bar">
+            <button id="nav-core" class="nav-btn active" onclick="Router.go('core')">LEARN</button>
+            <button id="nav-market" class="nav-btn" onclick="Router.go('market')">SHOP</button>
+            <button id="nav-vault" class="nav-btn" onclick="Router.go('vault')">VAULT</button>
+            <button id="nav-admin" class="nav-btn" style="color:var(--gold);" onclick="Router.go('admin')">KING</button>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div id="math-display">
+            <div id="q-text" style="font-size:3.5rem; font-family:'Orbitron'; color:var(--neon); font-weight:900;">...</div>
+            <div id="opt-grid" style="margin-top:20px;"></div>
+        </div>
+    </div>
+
+    <div id="screen-market" class="screen">
+        <h2 style="font-family:'Orbitron'; color:var(--neon); text-align:center;">MARKETPLACE</h2>
+        <div id="market-list" class="grid"></div>
+    </div>
+
+    <div id="screen-vault" class="screen">
+        <h2 style="font-family:'Orbitron'; color:var(--gold); text-align:center;">IDENTITY VAULT</h2>
+        <div class="vault-card">
+            <h3 style="color:var(--neon); font-size:0.8rem;">500 GEM PACK</h3>
+            <input type="text" id="code-500" class="input-field" placeholder="ENTER KEY">
+            <button class="action-btn" onclick="App.claimVault(500, 'code-500')">UNLOCK</button>
+        </div>
+        <div class="vault-card">
+            <h3 style="color:var(--pink); font-size:0.8rem;">2,500 GEM PACK</h3>
+            <input type="text" id="code-2500" class="input-field" placeholder="ENTER KEY">
+            <button class="action-btn" style="background:var(--pink);" onclick="App.claimVault(2500, 'code-2500')">UNLOCK</button>
+        </div>
+        <div class="vault-card">
+            <h3 style="color:var(--gold); font-size:0.8rem;">5,000 GEM PACK</h3>
+            <input type="text" id="code-5000" class="input-field" placeholder="ENTER KEY">
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.claimVault(5000, 'code-5000')">UNLOCK</button>
+        </div>
+    </div>
+
+    <div id="screen-admin" class="screen">
+        <h2 style="font-family:'Orbitron'; color:var(--gold); text-align:center;">SOVEREIGN DECK</h2>
+        <div class="panel" style="border: 2px solid var(--gold);">
+            <p style="font-family:'Orbitron'; font-size:0.6rem; color:var(--gold);">MINT IDENTITY KEY</p>
+            <input type="text" id="mint-user" class="input-field" placeholder="STUDENT NAME">
+            <select id="mint-amt" class="input-field" style="background:#000; color:white;">
+                <option value="500">500 PACK</option>
+                <option value="2500">2500 PACK</option>
+                <option value="5000">5000 PACK</option>
+            </select>
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.mintKey()">GENERATE & LOG</button>
+            <div id="key-ledger" style="margin-top:10px; font-family:'JetBrains Mono'; font-size:0.5rem; color:var(--neon); background:#000; padding:10px; border-radius:10px;">LEDGER EMPTY</div>
+            
+            <hr style="border:0; border-top:1px solid #333; margin:20px 0;">
+            <input type="text" id="bc-msg" class="input-field" placeholder="BROADCAST MESSAGE">
+            <button class="action-btn" style="background:var(--pink);" onclick="App.broadcast()">TRANSMIT</button>
+        </div>
+    </div>
+
+<script>
+const Setup = {
+    complete() {
+        const name = document.getElementById('user-name').value.toUpperCase().trim();
+        if(!name) return alert("Identify yourself, Architect.");
+        localStorage.setItem('nexus_user', name);
+        document.getElementById('screen-setup').style.display = 'none';
+        document.getElementById('hud').style.display = 'flex';
+        Router.go('core');
+        App.init(name);
+    }
+};
+
+const Router = {
+    go(s) {
+        document.querySelectorAll('.screen').forEach(scr => scr.style.display = 'none');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('screen-' + s).style.display = (s === 'core' ? 'flex' : 'block');
+        document.getElementById('nav-' + s).classList.add('active');
+        if(s === 'market') App.loadMarket();
+    }
+};
+
+const App = {
+    init(name) {
+        this.user = name;
+        this.gems = 500;
+        this.inv = [];
+        this.init3D();
+        this.nextQ();
+        this.animate();
+        if(!localStorage.getItem('nexus_drops')) {
+            localStorage.setItem('nexus_drops', JSON.stringify([
+                {n: "VISUAL BAR MODELER", c: 1000},
+                {n: "SINGAPORE HINT PACK", c: 2500},
+                {n: "GOLDEN SMART CUBE", c: 5000}
+            ]));
+        }
+    },
+    updateUI() {
+        document.getElementById('gems').innerText = this.gems.toLocaleString();
+    },
+    nextQ() {
+        let a = Math.floor(Math.random()*12)+1, b = Math.floor(Math.random()*12)+1;
+        this.curAns = a * b;
+        document.getElementById('q-text').innerText = `${a} × ${b}`;
+        const g = document.getElementById('opt-grid'); g.innerHTML = '';
+        [this.curAns, this.curAns+10, this.curAns-5].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className='action-btn';
+            btn.style="background:rgba(255,255,255,0.05); margin-bottom:10px;";
+            btn.innerText = o;
+            btn.onclick = () => o === this.curAns ? (this.gems+=150, this.updateUI(), confetti(), this.nextQ()) : null;
+            g.appendChild(btn);
+        });
+    },
+
+    // VAULT LOGIC (IDENTITY LOCKED)
+    mintKey() {
+        const target = document.getElementById('mint-user').value.trim().toUpperCase();
+        const amt = document.getElementById('mint-amt').value;
+        if(!target) return;
+        const random = Math.random().toString(36).substring(7).toUpperCase();
+        const secureKey = `${target}-${amt}-${random}`;
+        let vault = JSON.parse(localStorage.getItem('nexus_vault_keys') || "[]");
+        vault.push({ key: secureKey, user: target, val: parseInt(amt), active: true });
+        localStorage.setItem('nexus_vault_keys', JSON.stringify(vault));
+        document.getElementById('key-ledger').innerHTML = `<div>${target}: ${secureKey}</div>` + document.getElementById('key-ledger').innerHTML;
+    },
+    claimVault(amt, inputId) {
+        const input = document.getElementById(inputId);
+        const code = input.value.trim().toUpperCase();
+        let vault = JSON.parse(localStorage.getItem('nexus_vault_keys') || "[]");
+        const kIdx = vault.findIndex(v => v.key === code && v.active && v.user === this.user && v.val === amt);
+        if(kIdx > -1) {
+            this.gems += amt; vault[kIdx].active = false;
+            localStorage.setItem('nexus_vault_keys', JSON.stringify(vault));
+            this.updateUI(); confetti(); alert("VAULT ACCESSED!"); input.value = "";
+        } else { alert("INVALID OR LOCKED KEY."); }
+    },
+
+    // MARKET LOGIC
+    loadMarket() {
+        const shop = document.getElementById('market-list'); shop.innerHTML = '';
+        let drops = JSON.parse(localStorage.getItem('nexus_drops') || "[]");
+        drops.forEach(i => {
+            const owned = this.inv.includes(i.n);
+            shop.innerHTML += `
+                <div class="shop-card">
+                    <h3 style="font-size:0.55rem; color:var(--neon);">${i.n}</h3>
+                    <p style="color:var(--gold); font-size:0.7rem;">💎 ${i.c}</p>
+                    <button class="action-btn" style="padding:8px; font-size:0.4rem; background:${owned?'#333':'var(--pink)'}" 
+                        onclick="App.buy('${i.n}', ${i.c})">${owned ? 'OWNED' : 'BUY'}</button>
+                </div>`;
+        });
+    },
+    buy(n, c) {
+        if(this.gems >= c && !this.inv.includes(n)) {
+            this.gems -= c; this.inv.push(n); this.updateUI(); this.loadMarket(); confetti();
+        } else if (this.gems < c) { alert("NOT ENOUGH GEMS!"); }
+    },
+
+    broadcast() {
+        const msg = document.getElementById('bc-msg').value;
+        const b = document.getElementById('broadcast-banner');
+        document.getElementById('broadcast-text').innerText = "KING: " + msg.toUpperCase();
+        b.classList.add('active');
+        setTimeout(()=>b.classList.remove('active'), 5000);
+    },
+    init3D() {
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), antialias: true, alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.camera.position.z = 40;
+    },
+    animate() { requestAnimationFrame(()=>this.animate()); this.renderer.render(this.scene,this.camera); }
+};
+</script>
+</body>
+</html>
